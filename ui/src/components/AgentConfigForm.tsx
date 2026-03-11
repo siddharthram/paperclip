@@ -36,7 +36,9 @@ import {
   DraftNumberInput,
   help,
   adapterLabels,
+  roleLabels,
 } from "./agent-config-primitives";
+import { AgentIcon } from "./AgentIconPicker";
 import { defaultCreateValues } from "./agent-config-defaults";
 import { getUIAdapter } from "../adapters";
 import { ClaudeLocalAdvancedFields } from "../adapters/claude-local/config-fields";
@@ -292,6 +294,23 @@ export function AgentConfigForm(props: AgentConfigFormProps) {
   });
   const models = fetchedModels ?? externalModels ?? [];
 
+  // Fetch company agents for Reports to (edit mode only)
+  const { data: companyAgents } = useQuery({
+    queryKey: queryKeys.agents.list(selectedCompanyId!),
+    queryFn: () => agentsApi.list(selectedCompanyId!),
+    enabled: !!selectedCompanyId && !isCreate,
+  });
+  const agentForReportsTo = !isCreate ? props.agent : null;
+  const reportsToOptions = agentForReportsTo && companyAgents
+    ? companyAgents.filter((a) => a.id !== agentForReportsTo.id && a.status !== "terminated")
+    : [];
+  const currentReportsToId = agentForReportsTo
+    ? (eff("identity", "reportsTo", agentForReportsTo.reportsTo ?? null) as string | null)
+    : null;
+  const currentReportsToAgent = typeof currentReportsToId === "string" && companyAgents
+    ? companyAgents.find((a) => a.id === currentReportsToId)
+    : null;
+
   /** Props passed to adapter-specific config field components */
   const adapterFieldProps = {
     mode,
@@ -310,6 +329,7 @@ export function AgentConfigForm(props: AgentConfigFormProps) {
   // Popover states
   const [modelOpen, setModelOpen] = useState(false);
   const [thinkingEffortOpen, setThinkingEffortOpen] = useState(false);
+  const [reportsToOpen, setReportsToOpen] = useState(false);
 
   // Create mode helpers
   const val = isCreate ? props.values : null;
@@ -433,6 +453,82 @@ export function AgentConfigForm(props: AgentConfigFormProps) {
                 }}
               />
             </Field>
+            <Field label="Reports to" hint={help.reportsTo}>
+              <Popover open={reportsToOpen} onOpenChange={setReportsToOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={cn("w-full justify-start font-normal h-9", !currentReportsToAgent && "text-muted-foreground")}
+                  >
+                    {currentReportsToAgent ? (
+                      <>
+                        <AgentIcon icon={currentReportsToAgent.icon} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{currentReportsToAgent.name}</span>
+                        <span className="ml-auto text-xs text-muted-foreground shrink-0">
+                          {roleLabels[currentReportsToAgent.role] ?? currentReportsToAgent.role}
+                        </span>
+                      </>
+                    ) : (
+                      "Nobody (top-level)"
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-56 p-1" align="start">
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex items-center gap-2 w-full px-2 py-1.5 text-sm rounded hover:bg-accent",
+                      !currentReportsToId && "bg-accent"
+                    )}
+                    onClick={() => { mark("identity", "reportsTo", null); setReportsToOpen(false); }}
+                  >
+                    Nobody (top-level)
+                  </button>
+                  {reportsToOptions.map((a) => (
+                    <button
+                      type="button"
+                      key={a.id}
+                      className={cn(
+                        "flex items-center gap-2 w-full px-2 py-1.5 text-sm rounded hover:bg-accent truncate",
+                        a.id === currentReportsToId && "bg-accent"
+                      )}
+                      onClick={() => { mark("identity", "reportsTo", a.id); setReportsToOpen(false); }}
+                    >
+                      <AgentIcon icon={a.icon} className="shrink-0 h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="truncate">{a.name}</span>
+                      <span className="ml-auto text-xs text-muted-foreground shrink-0">
+                        {roleLabels[a.role] ?? a.role}
+                      </span>
+                    </button>
+                  ))}
+                </PopoverContent>
+              </Popover>
+            </Field>
+            {!isCreate && (
+              <Field label="Monthly budget" hint="Maximum monthly spend for this agent. Set to 0 or leave empty for unlimited.">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">$</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={(() => {
+                      const cents = eff("identity", "budgetMonthlyCents", props.agent.budgetMonthlyCents ?? 0) as number;
+                      return cents > 0 ? (cents / 100).toFixed(2) : "";
+                    })()}
+                    onChange={(e) => {
+                      const dollars = parseFloat(e.target.value);
+                      const cents = !e.target.value || isNaN(dollars) ? 0 : Math.round(dollars * 100);
+                      mark("identity", "budgetMonthlyCents", cents);
+                    }}
+                    placeholder="0.00 (unlimited)"
+                    className="w-32 rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none text-right font-mono"
+                  />
+                  <span className="text-sm text-muted-foreground">/ month</span>
+                </div>
+              </Field>
+            )}
             {isLocal && (
               <Field label="Prompt Template" hint={help.promptTemplate}>
                 <MarkdownEditor

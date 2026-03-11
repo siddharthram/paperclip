@@ -13,7 +13,7 @@ import { agentStatusDot, agentStatusDotDefault } from "../lib/status-colors";
 import { EntityRow } from "../components/EntityRow";
 import { EmptyState } from "../components/EmptyState";
 import { PageSkeleton } from "../components/PageSkeleton";
-import { relativeTime, cn, agentRouteRef, agentUrl } from "../lib/utils";
+import { relativeTime, cn, agentRouteRef, agentRouteRefDisambiguated, agentUrl, agentUrlDisambiguated } from "../lib/utils";
 import { PageTabBar } from "../components/PageTabBar";
 import { Tabs } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -281,10 +281,17 @@ export function Agents() {
       )}
 
       {/* Org chart view */}
-      {effectiveView === "org" && filteredOrg.length > 0 && (
+      {effectiveView === "org" && filteredOrg.length > 0 && agents && (
         <div className="border border-border py-1">
           {filteredOrg.map((node) => (
-            <OrgTreeNode key={node.id} node={node} depth={0} agentMap={agentMap} liveRunByAgent={liveRunByAgent} />
+            <OrgTreeNode
+              key={node.id}
+              node={node}
+              depth={0}
+              agentMap={agentMap}
+              allAgents={agents}
+              liveRunByAgent={liveRunByAgent}
+            />
           ))}
         </div>
       )}
@@ -308,11 +315,13 @@ function OrgTreeNode({
   node,
   depth,
   agentMap,
+  allAgents,
   liveRunByAgent,
 }: {
   node: OrgNode;
   depth: number;
   agentMap: Map<string, Agent>;
+  allAgents: Agent[];
   liveRunByAgent: Map<string, { runId: string; liveCount: number }>;
 }) {
   const agent = agentMap.get(node.id);
@@ -322,7 +331,7 @@ function OrgTreeNode({
   return (
     <div style={{ paddingLeft: depth * 24 }}>
       <Link
-        to={agent ? agentUrl(agent) : `/agents/${node.id}`}
+        to={agent ? agentUrlDisambiguated(agent, allAgents) : `/agents/${node.id}`}
         className="flex items-center gap-3 px-3 py-2 hover:bg-accent/30 transition-colors w-full text-left no-underline text-inherit"
       >
         <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -339,7 +348,7 @@ function OrgTreeNode({
           <span className="sm:hidden">
             {liveRunByAgent.has(node.id) ? (
               <LiveRunIndicator
-                agentRef={agent ? agentRouteRef(agent) : node.id}
+                agentRef={agent ? agentRouteRefDisambiguated(agent, allAgents) : node.id}
                 runId={liveRunByAgent.get(node.id)!.runId}
                 liveCount={liveRunByAgent.get(node.id)!.liveCount}
               />
@@ -350,7 +359,7 @@ function OrgTreeNode({
           <div className="hidden sm:flex items-center gap-3">
             {liveRunByAgent.has(node.id) && (
               <LiveRunIndicator
-                agentRef={agent ? agentRouteRef(agent) : node.id}
+                agentRef={agent ? agentRouteRefDisambiguated(agent, allAgents) : node.id}
                 runId={liveRunByAgent.get(node.id)!.runId}
                 liveCount={liveRunByAgent.get(node.id)!.liveCount}
               />
@@ -374,7 +383,14 @@ function OrgTreeNode({
       {node.reports && node.reports.length > 0 && (
         <div className="border-l border-border/50 ml-4">
           {node.reports.map((child) => (
-            <OrgTreeNode key={child.id} node={child} depth={depth + 1} agentMap={agentMap} liveRunByAgent={liveRunByAgent} />
+            <OrgTreeNode
+              key={child.id}
+              node={child}
+              depth={depth + 1}
+              agentMap={agentMap}
+              allAgents={allAgents}
+              liveRunByAgent={liveRunByAgent}
+            />
           ))}
         </div>
       )}

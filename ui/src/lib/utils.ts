@@ -63,6 +63,31 @@ export function agentUrl(agent: { id: string; urlKey?: string | null; name?: str
   return `/agents/${agentRouteRef(agent)}`;
 }
 
+type AgentForRef = { id: string; urlKey?: string | null; name?: string | null };
+
+/**
+ * Route ref for an agent that is unique among the given list.
+ * When multiple agents share the same urlKey (e.g. duplicate "CEO"), use id so each link goes to the right agent.
+ */
+export function agentRouteRefDisambiguated(
+  agent: AgentForRef,
+  allAgents: AgentForRef[],
+): string {
+  const key = agent.urlKey ?? deriveAgentUrlKey(agent.name, agent.id);
+  const sameKeyCount = allAgents.filter(
+    (a) => (a.urlKey ?? deriveAgentUrlKey(a.name, a.id)) === key,
+  ).length;
+  return sameKeyCount > 1 ? agent.id : key;
+}
+
+/** Agent URL that uses id when the shortname is ambiguous among the given agents. */
+export function agentUrlDisambiguated(
+  agent: AgentForRef,
+  allAgents: AgentForRef[],
+): string {
+  return `/agents/${agentRouteRefDisambiguated(agent, allAgents)}`;
+}
+
 /** Build a project route reference using the short URL key when available. */
 export function projectRouteRef(project: { id: string; urlKey?: string | null; name?: string | null }): string {
   return project.urlKey ?? deriveProjectUrlKey(project.name, project.id);

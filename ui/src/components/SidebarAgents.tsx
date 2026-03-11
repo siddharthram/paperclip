@@ -8,7 +8,7 @@ import { useSidebar } from "../context/SidebarContext";
 import { agentsApi } from "../api/agents";
 import { heartbeatsApi } from "../api/heartbeats";
 import { queryKeys } from "../lib/queryKeys";
-import { cn, agentRouteRef, agentUrl } from "../lib/utils";
+import { cn, agentRouteRefDisambiguated, agentUrlDisambiguated } from "../lib/utils";
 import { AgentIcon } from "./AgentIconPicker";
 import {
   Collapsible,
@@ -108,16 +108,17 @@ export function SidebarAgents() {
         <div className="flex flex-col gap-0.5 mt-0.5">
           {visibleAgents.map((agent: Agent) => {
             const runCount = liveCountByAgent.get(agent.id) ?? 0;
+            const routeRef = agentRouteRefDisambiguated(agent, visibleAgents);
             return (
               <NavLink
                 key={agent.id}
-                to={agentUrl(agent)}
+                to={agentUrlDisambiguated(agent, visibleAgents)}
                 onClick={() => {
                   if (isMobile) setSidebarOpen(false);
                 }}
                 className={cn(
                   "flex items-center gap-2.5 px-3 py-1.5 text-[13px] font-medium transition-colors",
-                  activeAgentId === agentRouteRef(agent)
+                  activeAgentId === routeRef
                     ? "bg-accent text-foreground"
                     : "text-foreground/80 hover:bg-accent/50 hover:text-foreground"
                 )}
